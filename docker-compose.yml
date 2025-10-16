@@ -1,0 +1,13 @@
+services:
+  scheduler:
+    build: .
+    container_name: final_golang_scheduler
+    ports:
+      - "7540:7540"
+    environment:
+      - TODO_PORT=7540
+      - TODO_PASSWORD=12345
+      - TODO_DBFILE=/db/scheduler.db
+    volumes:
+      - ./scheduler.db:/db/scheduler.db
+    restart: unless-stopped
