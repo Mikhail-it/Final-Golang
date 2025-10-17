@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"os"
 
 	_ "modernc.org/sqlite"
@@ -87,5 +88,13 @@ func Init(dbFile string) error {
 		}
 	}
 
+	return nil
+}
+
+func Close() error {
+	if DB != nil {
+		log.Println("Закрытие соединения с базой данных...")
+		return DB.Close()
+	}
 	return nil
 }

@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -181,6 +182,11 @@ func lastDayOfMonth(year int, month time.Month) int {
 }
 
 func NextDayHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
 	nowStr := r.FormValue("now")
 	d := r.FormValue("date")
 	repeat := r.FormValue("repeat")
@@ -203,5 +209,8 @@ func NextDayHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fmt.Fprint(w, next)
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	if _, err := fmt.Fprint(w, next); err != nil {
+		log.Printf("failed to write response: %v", err)
+	}
 }

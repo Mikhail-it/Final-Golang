@@ -21,146 +21,146 @@ func TaskHandler(w http.ResponseWriter, r *http.Request) {
 	case http.MethodDelete:
 		deleteTaskHandler(w, r)
 	default:
-		writeError(w, "метод не поддерживается")
+		writeError(w, http.StatusMethodNotAllowed, "метод не поддерживается")
 	}
 }
 
 func addTaskHandler(w http.ResponseWriter, r *http.Request) {
 	var task db.Task
 	if err := json.NewDecoder(r.Body).Decode(&task); err != nil {
-		writeError(w, "неверный формат запроса")
+		writeError(w, http.StatusBadRequest, "неверный формат запроса")
 		return
 	}
 
 	if strings.TrimSpace(task.Title) == "" {
-		writeError(w, "требуется название")
+		writeError(w, http.StatusBadRequest, "требуется название")
 		return
 	}
 
 	if err := checkDate(&task); err != nil {
-		writeError(w, err.Error())
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	if task.Repeat != "" {
 		if _, err := NextDate(time.Now(), task.Date, task.Repeat); err != nil {
-			writeError(w, "неверный формат повтора: "+err.Error())
+			writeError(w, http.StatusBadRequest, "неверный формат повтора: "+err.Error())
 			return
 		}
 	}
 
 	id, err := db.AddTask(&task)
 	if err != nil {
-		writeError(w, err.Error())
+		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
 	task.ID = fmt.Sprintf("%d", id)
-	writeJSON(w, map[string]string{"id": task.ID})
+	writeJSON(w, http.StatusCreated, map[string]string{"id": task.ID})
 }
 
 func getTaskHandler(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	if id == "" {
-		writeError(w, "missing id")
+		writeError(w, http.StatusBadRequest, "missing id")
 		return
 	}
 
 	task, err := db.GetTask(id)
 	if err != nil {
-		writeError(w, err.Error())
+		writeError(w, http.StatusNotFound, fmt.Sprintf("задача не найдена: %v", err))
 		return
 	}
 
-	writeJSON(w, task)
+	writeJSON(w, http.StatusOK, task)
 }
 
 func updateTaskHandler(w http.ResponseWriter, r *http.Request) {
 	var task db.Task
 	if err := json.NewDecoder(r.Body).Decode(&task); err != nil {
-		writeError(w, "неверный формат запроса")
+		writeError(w, http.StatusBadRequest, "неверный формат запроса")
 		return
 	}
 
 	if strings.TrimSpace(task.ID) == "" {
-		writeError(w, "отсутствует id")
+		writeError(w, http.StatusBadRequest, "отсутствует id")
 		return
 	}
 
 	if strings.TrimSpace(task.Title) == "" {
-		writeError(w, "требуется название")
+		writeError(w, http.StatusBadRequest, "требуется название")
 		return
 	}
 
 	if err := checkDate(&task); err != nil {
-		writeError(w, err.Error())
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	if task.Repeat != "" {
 		if _, err := NextDate(time.Now(), task.Date, task.Repeat); err != nil {
-			writeError(w, "неверный формат повтора: "+err.Error())
+			writeError(w, http.StatusBadRequest, "неверный формат повтора: "+err.Error())
 			return
 		}
 	}
 
 	if err := db.UpdateTask(&task); err != nil {
-		writeError(w, err.Error())
+		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	writeJSON(w, map[string]any{})
+	writeJSON(w, http.StatusOK, map[string]any{})
 }
 
 func deleteTaskHandler(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	if id == "" {
-		writeError(w, "отсутствует id")
+		writeError(w, http.StatusBadRequest, "отсутствует id")
 		return
 	}
 
 	if err := db.DeleteTask(id); err != nil {
-		writeError(w, err.Error())
+		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	writeJSON(w, map[string]any{})
+	writeJSON(w, http.StatusNoContent, map[string]any{})
 }
 
 func TaskDoneHandler(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	if id == "" {
-		writeError(w, "отсутствует id")
+		writeError(w, http.StatusBadRequest, "отсутствует id")
 		return
 	}
 
 	task, err := db.GetTask(id)
 	if err != nil {
-		writeError(w, fmt.Sprintf("задача не найдена: %v", err))
+		writeError(w, http.StatusNotFound, fmt.Sprintf("задача не найдена: %v", err))
 		return
 	}
 
 	if task.Repeat == "" {
 		if err := db.DeleteTask(id); err != nil {
-			writeError(w, err.Error())
+			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		writeJSON(w, map[string]any{})
+		writeJSON(w, http.StatusOK, map[string]any{})
 		return
 	}
 
 	next, err := NextDate(time.Now(), task.Date, task.Repeat)
 	if err != nil {
-		writeError(w, err.Error())
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	if err := db.UpdateDate(next, id); err != nil {
-		writeError(w, err.Error())
+		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	writeJSON(w, map[string]any{})
+	writeJSON(w, http.StatusOK, map[string]any{})
 }
 
 func checkDate(task *db.Task) error {

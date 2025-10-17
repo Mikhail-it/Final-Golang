@@ -7,6 +7,8 @@ import (
 	"time"
 )
 
+const DateFormat = "20060102"
+
 type Task struct {
 	ID      string `json:"id"`
 	Date    string `json:"date"`
@@ -64,7 +66,7 @@ func Tasks(limit int, search string) ([]*Task, error) {
 
 	default:
 		if t, e := time.Parse("02.01.2006", search); e == nil {
-			date := t.Format("20060102")
+			date := t.Format(DateFormat)
 			rows, err = DB.Query(`
     SELECT id, date, title, comment, repeat
     FROM scheduler
@@ -94,6 +96,10 @@ func Tasks(limit int, search string) ([]*Task, error) {
 			return nil, err
 		}
 		tasks = append(tasks, t)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	if tasks == nil {

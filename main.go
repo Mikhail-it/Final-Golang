@@ -5,6 +5,8 @@ import (
 	"go_final_project/pkg/server"
 	"log"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/joho/godotenv"
 )
@@ -20,8 +22,24 @@ func main() {
 	}
 
 	if err := db.Init(dbFile); err != nil {
-		log.Fatal(err)
+		log.Fatalf("Ошибка инициализации базы данных: %v", err)
 	}
 
-	server.Run()
+	defer func() {
+		if err := db.Close(); err != nil {
+			log.Printf("Ошибка при закрытии БД: %v", err)
+		} else {
+			log.Println("Подключение к базе данных закрыто.")
+		}
+	}()
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+
+	go func() {
+		server.Run()
+	}()
+
+	<-stop
+	log.Println("Завершение работы приложения...")
 }

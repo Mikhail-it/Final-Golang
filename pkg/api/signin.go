@@ -3,13 +3,12 @@ package api
 import (
 	"encoding/json"
 	"net/http"
-	"os"
 	"time"
+
+	"go_final_project/pkg/config"
 
 	"github.com/golang-jwt/jwt/v5"
 )
-
-var jwtKey = []byte("super_secret_key")
 
 type SigninRequest struct {
 	Password string `json:"password"`
@@ -28,66 +27,51 @@ func SigninHandler(w http.ResponseWriter, r *http.Request) {
 
 	var req SigninRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, "invalid request")
+		writeError(w, http.StatusBadRequest, "invalid request")
 		return
 	}
 
-	pass := os.Getenv("TODO_PASSWORD")
-	if pass == "" {
-		writeError(w, "TODO_PASSWORD not set")
-		return
-	}
+	if req.Password != config.AppConfig.TodoPassword {
+		if req.Password != config.AppConfig.TodoPassword {
+			writeError(w, http.StatusUnauthorized, "Неверный пароль")
+			return
+		}
 
-	if req.Password != pass {
-		writeError(w, "Неверный пароль")
-		return
-	}
+		claims := jwt.MapClaims{
+			"exp": time.Now().Add(8 * time.Hour).Unix(),
+		}
 
-	claims := jwt.MapClaims{
-		"hash": pass,
-		"exp":  time.Now().Add(8 * time.Hour).Unix(),
-	}
+		token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+		tokenString, err := token.SignedString(config.AppConfig.JWTKey)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "token generation failed") // Изменено
+			return
+		}
 
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	tokenString, err := token.SignedString(jwtKey)
-	if err != nil {
-		writeError(w, err.Error())
-		return
+		resp := SigninResponse{Token: tokenString}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(resp)
 	}
-
-	resp := SigninResponse{Token: tokenString}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp)
 }
-
 func Auth(next http.HandlerFunc) http.HandlerFunc {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		pass := os.Getenv("TODO_PASSWORD")
-		if pass == "" {
+		if config.AppConfig.TodoPassword == "" {
 			next(w, r)
 			return
 		}
 
 		cookie, err := r.Cookie("token")
 		if err != nil {
-			http.Error(w, "Authentification required", http.StatusUnauthorized)
+			http.Error(w, "Authentication required", http.StatusUnauthorized)
 			return
 		}
 
-		tokenStr := cookie.Value
 		claims := jwt.MapClaims{}
-
-		token, err := jwt.ParseWithClaims(tokenStr, claims, func(token *jwt.Token) (interface{}, error) {
-			return jwtKey, nil
+		token, err := jwt.ParseWithClaims(cookie.Value, claims, func(token *jwt.Token) (interface{}, error) {
+			return config.AppConfig.JWTKey, nil
 		})
-
 		if err != nil || !token.Valid {
-			http.Error(w, "Authentification required", http.StatusUnauthorized)
-			return
-		}
-
-		if claims["hash"] != pass {
-			http.Error(w, "Authentification required", http.StatusUnauthorized)
+			http.Error(w, "Authentication required", http.StatusUnauthorized)
 			return
 		}
 
